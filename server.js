@@ -171,11 +171,8 @@ function cancelFollowup(senderId) {
 function scheduleFollowup(senderId, botResponse) {
   cancelFollowup(senderId);
 
-  const needsFollowup =
-    /доставк|оплат|оформ|замовлен|місто/i.test(botResponse) ||
-    /який варіант|розглянете|ближче/i.test(botResponse);
-
-  if (!needsFollowup) return;
+  const alreadyHandedOff = /зв'яжеться|підключу колег|напише Вам/i.test(botResponse);
+  if (alreadyHandedOff) return;
 
   const timer = setTimeout(async () => {
     followupTimers.delete(senderId);
@@ -185,10 +182,7 @@ function scheduleFollowup(senderId, botResponse) {
     console.log(`[Followup] Sending reminder to ${senderId}`);
     await sendInstagramMessage(
       senderId,
-      "Привіт! 😊 Нагадую про нашу розмову — може, є якісь питання? Із задоволенням підкажу!"
-    );
-    sendTelegramNotification(
-      `⏰ <b>Follow-up надіслано</b>\nКлієнт: ${senderId}\nБот нагадав після 40 хв тиші`
+      "Ви ще з нами? 😊 Чим можемо допомогти?"
     );
   }, FOLLOWUP_DELAY_1);
 
@@ -361,17 +355,25 @@ async function processMessage(senderId, texts, images) {
     orderSignal: /оформлю|доставк|оплат|місто доставки|в яке місто|номер телефону|залиште.*ім'я|зв'яжеться/i.test(response),
   });
 
-  // Notify Telegram about handoff requests
-  if (/підключу колег|зв'яжеться|передам менеджер|адміністратор|уточню у колег|напишу Вам|напише Вам|номер телефону/i.test(response)) {
-    sendTelegramNotification(
-      `🚨 <b>МЕНЕДЖЕР, ПІДКЛЮЧИСЬ!</b>\n\n👤 Клієнт: ${senderId}\n\n💬 Клієнт написав:\n${combinedText.substring(0, 300)}\n\n🤖 Бот відповів:\n${response.substring(0, 300)}\n\n👉 Перевір дірект profit_gift`
-    );
-  }
+  // Notify Telegram ONLY when contact is collected or manager needed
+  const clientGavePhone = /\+?\d[\d\s\-()]{8,}/.test(combinedText);
+  const botAskedForPhone = /номер телефону|зв'яжеться/i.test(response);
+  const botHandedOff = /підключу колег|напише Вам протягом/i.test(response);
 
-  // Notify about potential order
-  if (/оформлю|доставк|оплат|місто доставки|в яке місто|номер телефону|залиште.*ім'я|зв'яжеться/i.test(response)) {
+  if (clientGavePhone && botAskedForPhone) {
+    // Client gave phone number — structured notification
+    const clientName = combinedText.match(/^([А-ЯІЇЄҐа-яіїєґA-Za-z]+)/)?.[1] || "не вказано";
+    const phoneMatch = combinedText.match(/\+?\d[\d\s\-()]{8,}/)?.[0] || combinedText;
+    const convMessages = conv.messages.filter(m => m.role === "user").map(m => m.content).join(" | ");
+    const whatClientWants = convMessages.substring(0, 300);
+
     sendTelegramNotification(
-      `🛒 <b>МОЖЛИВЕ ЗАМОВЛЕННЯ!</b>\n\n👤 Клієнт: ${senderId}\n💬 ${combinedText.substring(0, 300)}\n\n👉 Перевір дірект profit_gift`
+      `📞 <b>НОВИЙ КОНТАКТ</b>\n\n👤 Ім'я: ${clientName}\n📱 Телефон: ${phoneMatch}\n💬 Що хоче: ${whatClientWants}\n\n👉 Зв'яжись з клієнтом у дірект profit_gift`
+    );
+  } else if (botHandedOff) {
+    // Bot handed off to manager (complaint, unknown question, etc.)
+    sendTelegramNotification(
+      `🔔 <b>ПІДКЛЮЧИСЬ ДО КЛІЄНТА</b>\n\n👤 Клієнт: ${senderId}\n💬 ${combinedText.substring(0, 300)}\n\n👉 Перевір дірект profit_gift`
     );
   }
 
