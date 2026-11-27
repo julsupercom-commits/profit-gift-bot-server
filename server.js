@@ -355,7 +355,7 @@ async function processMessage(senderId, texts, images) {
   });
 
   // Notify Telegram ONLY when handing off to Anastasia
-  const botHandedOff = /передам.*менеджер.*Анастасі|передаю.*запит.*Очікуйте|допоможе підібрати модель|підключу колег|напише Вам протягом/i.test(response);
+  const botHandedOff = /передам.*менеджер.*Анастасі|передаю.*запит.*Очікуйте|допоможе підібрати модель|підключу колег|напише Вам протягом|покаже які дизайни/i.test(response);
 
   if (botHandedOff) {
     const convMessages = conv.messages.filter(m => m.role === "user").map(m => m.content).join(" | ");
