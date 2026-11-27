@@ -277,7 +277,7 @@ async function callClaude(conversationMessages) {
       body: JSON.stringify({
         model: "claude-haiku-4-5-20251001",
         max_tokens: 1024,
-        system: BOT_SYSTEM_PROMPT,
+        system: BOT_SYSTEM_PROMPT + `\n\nПоточний час (Київ): ${new Date().toLocaleString("uk-UA", { timeZone: "Europe/Kyiv", weekday: "long", hour: "2-digit", minute: "2-digit" })}`,
         messages,
       }),
     });
@@ -354,33 +354,24 @@ async function processMessage(senderId, texts, images) {
     orderSignal: /оформлю|доставк|оплат|місто доставки|в яке місто|номер телефону|залиште.*ім'я|зв'яжеться/i.test(response),
   });
 
-  // Notify Telegram
-  const clientGavePhone = /\+?\d[\d\s\-()]{8,}/.test(combinedText);
-  const botAskedForDelivery = /місто.*прізвище|відділення.*Нової/i.test(response);
-  const botHandedOffDesign = /передам.*менеджер.*Анастасі|передаю.*запит.*Очікуйте|допоможе підібрати модель/i.test(response);
-  const botHandedOffGeneral = /підключу колег|напише Вам протягом/i.test(response);
-  const convMessages = conv.messages.filter(m => m.role === "user").map(m => m.content).join(" | ");
-  const whatClientWants = convMessages.substring(0, 300);
+  // Notify Telegram ONLY when handing off to Anastasia
+  const botHandedOff = /передам.*менеджер.*Анастасі|передаю.*запит.*Очікуйте|допоможе підібрати модель|підключу колег|напише Вам протягом/i.test(response);
 
-  if (clientGavePhone || botAskedForDelivery) {
-    const clientName = combinedText.match(/^([А-ЯІЇЄҐа-яіїєґA-Za-z]+)/)?.[1] || "не вказано";
-    const phoneMatch = combinedText.match(/\+?\d[\d\s\-()]{8,}/)?.[0];
-    const lines = [`📦 <b>ЗАМОВЛЕННЯ</b>`];
-    if (clientName !== "не вказано") lines.push(`👤 Ім'я: ${clientName}`);
-    if (phoneMatch) lines.push(`📱 Телефон: ${phoneMatch}`);
-    lines.push(`💬 Що хоче: ${whatClientWants}`);
-    lines.push(`\n👉 Перевір дірект profit_gift`);
-    sendTelegramNotification(lines.join("\n"));
-  } else if (botHandedOffDesign) {
+  if (botHandedOff) {
+    const convMessages = conv.messages.filter(m => m.role === "user").map(m => m.content).join(" | ");
+    const whatClientWants = convMessages.substring(0, 300);
     const wantsIndividual = /індивідуальн/i.test(whatClientWants);
-    const emoji = wantsIndividual ? "🎨" : "🖼";
-    const type = wantsIndividual ? "ІНДИВІДУАЛЬНИЙ ДИЗАЙН" : "ГОТОВИЙ ДИЗАЙН";
+    const wantsDesign = /дизайн|розпис/i.test(whatClientWants);
+    const wantsStationary = /стаціонарн/i.test(whatClientWants);
+
+    let emoji, type;
+    if (wantsIndividual) { emoji = "🎨"; type = "ІНДИВІДУАЛЬНИЙ ДИЗАЙН"; }
+    else if (wantsDesign) { emoji = "🖼"; type = "ГОТОВИЙ ДИЗАЙН"; }
+    else if (wantsStationary) { emoji = "📋"; type = "СТАЦІОНАРНИЙ — ПІДБІР МОДЕЛІ"; }
+    else { emoji = "🔔"; type = "ПІДКЛЮЧИСЬ ДО КЛІЄНТА"; }
+
     sendTelegramNotification(
-      `${emoji} <b>${type}</b>\n\n💬 ${whatClientWants}\n\n👉 Підключись до клієнта в дірект profit_gift`
-    );
-  } else if (botHandedOffGeneral) {
-    sendTelegramNotification(
-      `🔔 <b>ПІДКЛЮЧИСЬ ДО КЛІЄНТА</b>\n\n💬 ${whatClientWants}\n\n👉 Перевір дірект profit_gift`
+      `${emoji} <b>${type}</b>\n\n💬 ${whatClientWants}\n\n👉 Настю, підключись до клієнта в дірект profit_gift`
     );
   }
 
