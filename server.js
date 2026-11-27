@@ -357,7 +357,7 @@ async function processMessage(senderId, texts, images) {
   // Notify Telegram
   const clientGavePhone = /\+?\d[\d\s\-()]{8,}/.test(combinedText);
   const botAskedForDelivery = /місто.*прізвище|відділення.*Нової/i.test(response);
-  const botHandedOffDesign = /передам.*менеджер.*Анастасі|передаю.*запит.*Очікуйте/i.test(response);
+  const botHandedOffDesign = /передам.*менеджер.*Анастасі|передаю.*запит.*Очікуйте|допоможе підібрати модель/i.test(response);
   const botHandedOffGeneral = /підключу колег|напише Вам протягом/i.test(response);
   const convMessages = conv.messages.filter(m => m.role === "user").map(m => m.content).join(" | ");
   const whatClientWants = convMessages.substring(0, 300);
