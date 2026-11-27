@@ -38,6 +38,7 @@ const FOLLOWUP_DELAY_1 = 40 * 60 * 1000;
 const BOT_IDS = new Set();
 const processedMessageIds = new Set();
 const recentSentMessages = new Map();
+const sendErrors = [];
 const botSentMessageIds = new Set();
 const botSentTexts = new Map();
 const lastBotSendTime = new Map();
@@ -440,6 +441,8 @@ async function sendInstagramMessage(recipientId, text) {
       const data = await res.json();
       if (data.error) {
         console.error(`[Instagram] Send error (chunk ${i + 1}/${chunks.length}):`, data.error);
+        sendErrors.push({ time: new Date().toISOString(), recipient: recipientId, error: data.error, chunk: chunks[i].substring(0, 100) });
+        if (sendErrors.length > 50) sendErrors.shift();
       } else {
         console.log(`[Instagram] Message sent (chunk ${i + 1}/${chunks.length}) to ${recipientId}`);
         const sentMsgId = data.message_id;
@@ -470,6 +473,8 @@ async function sendInstagramMessage(recipientId, text) {
       }
     } catch (err) {
       console.error("[Instagram] Send failed:", err.message);
+      sendErrors.push({ time: new Date().toISOString(), recipient: recipientId, error: err.message, chunk: chunks[i]?.substring(0, 100) });
+      if (sendErrors.length > 50) sendErrors.shift();
     }
   }
 }
@@ -893,6 +898,10 @@ app.get("/takeover-status", (_req, res) => {
     entries.push({ clientId, startedMinAgo: ago, remainingMin: remaining });
   }
   res.json({ active: humanTakeover.size, entries });
+});
+
+app.get("/send-errors", (_req, res) => {
+  res.json({ count: sendErrors.length, errors: sendErrors });
 });
 
 // ═══════════════════════════════════════════════════════════
