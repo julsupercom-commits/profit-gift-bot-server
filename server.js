@@ -354,25 +354,33 @@ async function processMessage(senderId, texts, images) {
     orderSignal: /оформлю|доставк|оплат|місто доставки|в яке місто|номер телефону|залиште.*ім'я|зв'яжеться/i.test(response),
   });
 
-  // Notify Telegram ONLY when contact is collected or manager needed
+  // Notify Telegram
   const clientGavePhone = /\+?\d[\d\s\-()]{8,}/.test(combinedText);
-  const botAskedForPhone = /номер телефону|зв'яжеться/i.test(response);
-  const botHandedOff = /підключу колег|напише Вам протягом/i.test(response);
+  const botAskedForDelivery = /місто.*прізвище|відділення.*Нової/i.test(response);
+  const botHandedOffDesign = /передам.*менеджер.*Анастасі|передаю.*запит.*Очікуйте/i.test(response);
+  const botHandedOffGeneral = /підключу колег|напише Вам протягом/i.test(response);
+  const convMessages = conv.messages.filter(m => m.role === "user").map(m => m.content).join(" | ");
+  const whatClientWants = convMessages.substring(0, 300);
 
-  if (clientGavePhone && botAskedForPhone) {
-    // Client gave phone number — structured notification
+  if (clientGavePhone || botAskedForDelivery) {
     const clientName = combinedText.match(/^([А-ЯІЇЄҐа-яіїєґA-Za-z]+)/)?.[1] || "не вказано";
-    const phoneMatch = combinedText.match(/\+?\d[\d\s\-()]{8,}/)?.[0] || combinedText;
-    const convMessages = conv.messages.filter(m => m.role === "user").map(m => m.content).join(" | ");
-    const whatClientWants = convMessages.substring(0, 300);
-
+    const phoneMatch = combinedText.match(/\+?\d[\d\s\-()]{8,}/)?.[0];
+    const lines = [`📦 <b>ЗАМОВЛЕННЯ</b>`];
+    if (clientName !== "не вказано") lines.push(`👤 Ім'я: ${clientName}`);
+    if (phoneMatch) lines.push(`📱 Телефон: ${phoneMatch}`);
+    lines.push(`💬 Що хоче: ${whatClientWants}`);
+    lines.push(`\n👉 Перевір дірект profit_gift`);
+    sendTelegramNotification(lines.join("\n"));
+  } else if (botHandedOffDesign) {
+    const wantsIndividual = /індивідуальн/i.test(whatClientWants);
+    const emoji = wantsIndividual ? "🎨" : "🖼";
+    const type = wantsIndividual ? "ІНДИВІДУАЛЬНИЙ ДИЗАЙН" : "ГОТОВИЙ ДИЗАЙН";
     sendTelegramNotification(
-      `📞 <b>НОВИЙ КОНТАКТ</b>\n\n👤 Ім'я: ${clientName}\n📱 Телефон: ${phoneMatch}\n💬 Що хоче: ${whatClientWants}\n\n👉 Зв'яжись з клієнтом у дірект profit_gift`
+      `${emoji} <b>${type}</b>\n\n💬 ${whatClientWants}\n\n👉 Підключись до клієнта в дірект profit_gift`
     );
-  } else if (botHandedOff) {
-    // Bot handed off to manager (complaint, unknown question, etc.)
+  } else if (botHandedOffGeneral) {
     sendTelegramNotification(
-      `🔔 <b>ПІДКЛЮЧИСЬ ДО КЛІЄНТА</b>\n\n👤 Клієнт: ${senderId}\n💬 ${combinedText.substring(0, 300)}\n\n👉 Перевір дірект profit_gift`
+      `🔔 <b>ПІДКЛЮЧИСЬ ДО КЛІЄНТА</b>\n\n💬 ${whatClientWants}\n\n👉 Перевір дірект profit_gift`
     );
   }
 
