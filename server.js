@@ -367,11 +367,11 @@ async function processMessage(senderId, texts, images) {
   const botHandedOff = /передам.*менеджер.*Анастасі|передаю.*запит.*Очікуйте|допоможе підібрати модель|підключу колег|напише Вам протягом|покаже які дизайни/i.test(response);
 
   if (botHandedOff) {
-    const convMessages = conv.messages.filter(m => m.role === "user").map(m => m.content).join(" | ");
-    const whatClientWants = convMessages.substring(0, 300);
-    const wantsIndividual = /індивідуальн/i.test(whatClientWants);
-    const wantsDesign = /дизайн|розпис/i.test(whatClientWants);
-    const wantsStationary = /стаціонарн/i.test(whatClientWants);
+    const lastClientMsg = combinedText || "[зображення]";
+    const allClientMsgs = conv.messages.filter(m => m.role === "user").map(m => m.content);
+    const wantsIndividual = allClientMsgs.some(m => /індивідуальн/i.test(m));
+    const wantsDesign = allClientMsgs.some(m => /дизайн|розпис|з дизайном/i.test(m));
+    const wantsStationary = allClientMsgs.some(m => /стаціонарн/i.test(m));
 
     let emoji, type;
     if (wantsIndividual) { emoji = "🎨"; type = "ІНДИВІДУАЛЬНИЙ ДИЗАЙН"; }
@@ -380,7 +380,17 @@ async function processMessage(senderId, texts, images) {
     else { emoji = "🔔"; type = "ПІДКЛЮЧИСЬ ДО КЛІЄНТА"; }
 
     sendTelegramNotification(
-      `${emoji} <b>${type}</b>\n\n💬 ${whatClientWants}\n\n👉 Настю, підключись до клієнта в дірект profit_gift`
+      `${emoji} <b>${type}</b>\n\n💬 Клієнт: ${lastClientMsg}\n\n👉 Настю, підключись до клієнта в дірект profit_gift`
+    );
+  }
+
+  // Notify Telegram when client leaves phone number
+  const phoneMatch = combinedText && combinedText.match(/(\+?380|0)\d[\d\s\-]{7,}/);
+  if (phoneMatch) {
+    const clientName = combinedText.replace(phoneMatch[0], "").replace(/[,.\s]+/g, " ").trim();
+    const phone = phoneMatch[0].replace(/[\s\-]/g, "");
+    sendTelegramNotification(
+      `📞 <b>НОВИЙ КОНТАКТ</b>\n\n📱 ${phone}${clientName ? "\n👤 " + clientName : ""}\n\n👉 Настю, зателефонуй клієнту`
     );
   }
 
