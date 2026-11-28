@@ -626,11 +626,12 @@ app.post("/webhook", async (req, res) => {
             isBotEcho = true;
           }
 
-          // Method 3: text matches a recently bot-sent text
+          // Method 3: text matches a recently bot-sent text (first 100 chars, case-insensitive)
           if (!isBotEcho && echoText) {
             const sentList = botSentTexts.get(echoRecipient);
+            const echoNorm = echoText.toLowerCase().replace(/\s+/g, " ");
             const matchIdx = sentList
-              ? sentList.findIndex((e) => echoText === e.text)
+              ? sentList.findIndex((e) => echoNorm === e.text.toLowerCase().replace(/\s+/g, " "))
               : -1;
             if (matchIdx !== -1) {
               sentList.splice(matchIdx, 1);
@@ -639,10 +640,10 @@ app.post("/webhook", async (req, res) => {
             }
           }
 
-          // Method 4: timing fallback — if bot sent to this recipient within last 30s, assume it's our echo
+          // Method 4: timing fallback — if bot sent to this recipient within last 60s, assume it's our echo
           if (!isBotEcho) {
             const lastSend = lastBotSendTime.get(echoRecipient);
-            if (lastSend && Date.now() - lastSend < 30000) {
+            if (lastSend && Date.now() - lastSend < 60000) {
               isBotEcho = true;
               console.log(`[Echo] Timing fallback: bot sent to ${echoRecipient} ${Math.round((Date.now() - lastSend) / 1000)}s ago`);
             }
