@@ -170,8 +170,20 @@ function cancelFollowup(senderId) {
 function scheduleFollowup(senderId, botResponse) {
   cancelFollowup(senderId);
 
-  const alreadyHandedOff = /зв'яжеться|підключу колег|напише Вам/i.test(botResponse);
+  const alreadyHandedOff = /зв'яжеться|підключу колег|напише Вам|Очікуйте/i.test(botResponse);
   if (alreadyHandedOff) return;
+
+  const askedForContact = /телефон|номер|ім'я.*залиш|залиш.*ім'я/i.test(botResponse);
+  const askedChoice = /класичну чи|портативну чи стаціонарну|з дизайном чи|який функціонал/i.test(botResponse);
+
+  let followupText;
+  if (askedForContact) {
+    followupText = "Ви ще з нами? 😊\nГотові продовжити оформлення?";
+  } else if (askedChoice) {
+    followupText = "Ви ще з нами? 😊\nГотові продовжити вибір?";
+  } else {
+    followupText = "Ви ще з нами? 😊\nЩось підказати?";
+  }
 
   const timer = setTimeout(async () => {
     followupTimers.delete(senderId);
@@ -179,10 +191,7 @@ function scheduleFollowup(senderId, botResponse) {
     if (takeoverTime && Date.now() - takeoverTime < HUMAN_TAKEOVER_TTL) return;
 
     console.log(`[Followup] Sending reminder to ${senderId}`);
-    await sendInstagramMessage(
-      senderId,
-      "Ви ще з нами? 😊 Чим можемо допомогти?"
-    );
+    await sendInstagramMessage(senderId, followupText);
   }, FOLLOWUP_DELAY_1);
 
   followupTimers.set(senderId, timer);
