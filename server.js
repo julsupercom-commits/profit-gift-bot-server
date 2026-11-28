@@ -138,6 +138,28 @@ async function fetchBotId() {
 }
 
 // ═══════════════════════════════════════════════════════════
+//  GET INSTAGRAM USER PROFILE
+// ═══════════════════════════════════════════════════════════
+
+const profileCache = new Map();
+
+async function getInstagramProfile(userId) {
+  if (profileCache.has(userId)) return profileCache.get(userId);
+  try {
+    const res = await fetch(
+      `https://graph.instagram.com/v26.0/${userId}?fields=name,username&access_token=${INSTAGRAM_ACCESS_TOKEN}`
+    );
+    const data = await res.json();
+    const profile = { name: data.name || "", username: data.username || "" };
+    profileCache.set(userId, profile);
+    return profile;
+  } catch (err) {
+    console.error(`[Profile] Failed for ${userId}:`, err.message);
+    return { name: "", username: "" };
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
 //  SANITIZE BOT RESPONSE
 // ═══════════════════════════════════════════════════════════
 
@@ -366,32 +388,43 @@ async function processMessage(senderId, texts, images) {
   // Notify Telegram ONLY when handing off to Anastasia
   const botHandedOff = /передам.*менеджер.*Анастасі|передаю.*запит.*Очікуйте|допоможе підібрати модель|підключу колег|напише Вам протягом|покаже які дизайни/i.test(response);
 
-  if (botHandedOff) {
-    const lastClientMsg = combinedText || "[зображення]";
+  if (botHandedOff || (combinedText && combinedText.match(/(\+?380|0)\d[\d\s\-]{7,}/))) {
+    const profile = await getInstagramProfile(senderId);
+    const nick = profile.username ? `@${profile.username}` : profile.name || senderId;
     const allClientMsgs = conv.messages.filter(m => m.role === "user").map(m => m.content);
     const wantsIndividual = allClientMsgs.some(m => /індивідуальн/i.test(m));
     const wantsDesign = allClientMsgs.some(m => /дизайн|розпис|з дизайном/i.test(m));
     const wantsStationary = allClientMsgs.some(m => /стаціонарн/i.test(m));
+    const wantsPortable = allClientMsgs.some(m => /портативн|h50|х50/i.test(m));
 
-    let emoji, type;
-    if (wantsIndividual) { emoji = "🎨"; type = "ІНДИВІДУАЛЬНИЙ ДИЗАЙН"; }
-    else if (wantsDesign) { emoji = "🖼"; type = "ГОТОВИЙ ДИЗАЙН"; }
-    else if (wantsStationary) { emoji = "📋"; type = "СТАЦІОНАРНИЙ — ПІДБІР МОДЕЛІ"; }
-    else { emoji = "🔔"; type = "ПІДКЛЮЧИСЬ ДО КЛІЄНТА"; }
+    let requestType;
+    if (wantsIndividual) requestType = "індивідуальний дизайн";
+    else if (wantsDesign) requestType = "готовий дизайн";
+    else if (wantsStationary) requestType = "стаціонарний";
+    else if (wantsPortable) requestType = "портативна H50";
+    else requestType = "";
 
-    sendTelegramNotification(
-      `${emoji} <b>${type}</b>\n\n💬 Клієнт: ${lastClientMsg}\n\n👉 Настю, підключись до клієнта в дірект profit_gift`
-    );
-  }
+    if (botHandedOff) {
+      let emoji, type;
+      if (wantsIndividual) { emoji = "🎨"; type = "ІНДИВІДУАЛЬНИЙ ДИЗАЙН"; }
+      else if (wantsDesign) { emoji = "🖼"; type = "ГОТОВИЙ ДИЗАЙН"; }
+      else if (wantsStationary) { emoji = "📋"; type = "СТАЦІОНАРНИЙ — ПІДБІР МОДЕЛІ"; }
+      else { emoji = "🔔"; type = "ПІДКЛЮЧИСЬ ДО КЛІЄНТА"; }
 
-  // Notify Telegram when client leaves phone number
-  const phoneMatch = combinedText && combinedText.match(/(\+?380|0)\d[\d\s\-]{7,}/);
-  if (phoneMatch) {
-    const clientName = combinedText.replace(phoneMatch[0], "").replace(/[,.\s]+/g, " ").trim();
-    const phone = phoneMatch[0].replace(/[\s\-]/g, "");
-    sendTelegramNotification(
-      `📞 <b>НОВИЙ КОНТАКТ</b>\n\n📱 ${phone}${clientName ? "\n👤 " + clientName : ""}\n\n👉 Настю, зателефонуй клієнту`
-    );
+      const lastClientMsg = combinedText || "[зображення]";
+      sendTelegramNotification(
+        `${emoji} <b>${type}</b>\n\n👤 ${nick}\n💬 ${lastClientMsg}\n\n👉 Настю, підключись до клієнта в дірект profit_gift`
+      );
+    }
+
+    const phoneMatch = combinedText && combinedText.match(/(\+?380|0)\d[\d\s\-]{7,}/);
+    if (phoneMatch) {
+      const clientName = combinedText.replace(phoneMatch[0], "").replace(/[,.\s]+/g, " ").trim();
+      const phone = phoneMatch[0].replace(/[\s\-]/g, "");
+      sendTelegramNotification(
+        `📞 <b>НОВИЙ КОНТАКТ</b>\n\n👤 ${nick}${clientName ? " — " + clientName : ""}\n📱 ${phone}${requestType ? "\n🛒 Цікавить: " + requestType : ""}\n\n👉 Настю, зв'яжись з клієнтом`
+      );
+    }
   }
 
   scheduleFollowup(senderId, response);
