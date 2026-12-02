@@ -798,9 +798,18 @@ app.post("/webhook", async (req, res) => {
           } else if (types.includes("share")) {
             const shareAtt = event.message.attachments.find((a) => a.type === "share");
             const shareUrl = shareAtt?.payload?.url || "";
-            messageText = event.message.text || `[Клієнт поділився постом: ${shareUrl}]`;
+            const shareImgUrl = shareAtt?.payload?.fallback_url || "";
+            if (shareAtt?.payload?.url) {
+              try {
+                const imgUrl = shareAtt.payload.target?.image_url || shareAtt.payload.url;
+                if (imgUrl && /\.(jpg|jpeg|png|webp)/i.test(imgUrl)) {
+                  imageDataUrl = await downloadImageAsBase64(imgUrl);
+                }
+              } catch (e) { console.log("[Share] Could not download preview:", e.message); }
+            }
+            messageText = event.message.text || `[Клієнт поділився постом/рілсом з profit_gift — це зацікавленість розписаними лічильниками]`;
           } else if (types.includes("video") || types.includes("reel")) {
-            messageText = event.message.text || "[Клієнт надіслав відео]";
+            messageText = event.message.text || "[Клієнт надіслав відео/рілс — ймовірно зацікавився розписаними лічильниками]";
           } else if (types.includes("story_mention")) {
             messageText = "[Клієнт згадав нас у сторіс]";
           } else {
