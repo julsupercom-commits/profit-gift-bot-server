@@ -192,11 +192,11 @@ function cancelFollowup(senderId) {
 function scheduleFollowup(senderId, botResponse) {
   cancelFollowup(senderId);
 
-  const alreadyHandedOff = /зв'яжеться|підключу колег|напише Вам|Очікуйте/i.test(botResponse);
+  const alreadyHandedOff = /Передаю.*менеджер|менеджер надішле|менеджер зв'яжеться|підключу колег|уточнимо наявність|менеджер напише/i.test(botResponse);
   if (alreadyHandedOff) return;
 
-  const askedForContact = /телефон|номер|ім'я.*залиш|залиш.*ім'я/i.test(botResponse);
-  const askedChoice = /класичну чи|портативну чи стаціонарну|з дизайном чи|який функціонал/i.test(botResponse);
+  const askedForContact = /телефон|номер|ім'я.*залиш|залиш.*ім'я|де вам.*зручніше|Instagram.*Telegram.*Viber|залишити контакт/i.test(botResponse);
+  const askedChoice = /який формат.*цікавить|для себе чи на подарунок|портативну чи стаціонарну|з якими валютами|на який.*бюджет|який варіант.*цікавить|кількості банкнот чи/i.test(botResponse);
 
   let followupText;
   if (askedForContact) {
@@ -381,12 +381,12 @@ async function processMessage(senderId, texts, images) {
     responseTimeMs,
     messageCount: conv.messages.length,
     hasImage: !!imageDataUrl,
-    handoff: /підключу колег|зв'яжеться|передам менеджер|адміністратор|уточню у колег|напишу Вам|напише Вам|номер телефону/i.test(response),
-    orderSignal: /оформлю|доставк|оплат|місто доставки|в яке місто|номер телефону|залиште.*ім'я|зв'яжеться/i.test(response),
+    handoff: /Передаю.*менеджер|менеджер надішле|менеджер зв'яжеться|підключу колег|уточнимо наявність/i.test(response),
+    orderSignal: /оформлю|доставк|оплат|де вам.*зручніше|Instagram.*Telegram.*Viber|залишити контакт|номер телефону/i.test(response),
   });
 
   // Notify Telegram ONLY when handing off to Anastasia
-  const botHandedOff = /передам.*менеджер.*Анастасі|передаю.*запит.*Очікуйте|допоможе підібрати модель|підключу колег|напише Вам протягом|покаже які дизайни/i.test(response);
+  const botHandedOff = /Передаю.*менеджер|менеджер надішле|підключу колег|уточнимо наявність/i.test(response);
 
   if (botHandedOff || (combinedText && combinedText.match(/(\+?380|0)\d[\d\s\-]{7,}/))) {
     const profile = await getInstagramProfile(senderId);
@@ -394,12 +394,14 @@ async function processMessage(senderId, texts, images) {
     const allClientMsgs = conv.messages.filter(m => m.role === "user").map(m => m.content);
     const wantsIndividual = allClientMsgs.some(m => /індивідуальн/i.test(m));
     const wantsDesign = allClientMsgs.some(m => /дизайн|розпис|з дизайном/i.test(m));
+    const wantsClassic = allClientMsgs.some(m => /класичн|без розпис|звичайн/i.test(m));
     const wantsStationary = allClientMsgs.some(m => /стаціонарн/i.test(m));
     const wantsPortable = allClientMsgs.some(m => /портативн|h50|х50/i.test(m));
 
     let requestType;
     if (wantsIndividual) requestType = "індивідуальний дизайн";
     else if (wantsDesign) requestType = "готовий дизайн";
+    else if (wantsClassic) requestType = "класичний лічильник";
     else if (wantsStationary) requestType = "стаціонарний";
     else if (wantsPortable) requestType = "портативна H50";
     else requestType = "";
@@ -408,6 +410,7 @@ async function processMessage(senderId, texts, images) {
       let emoji, type;
       if (wantsIndividual) { emoji = "🎨"; type = "ІНДИВІДУАЛЬНИЙ ДИЗАЙН"; }
       else if (wantsDesign) { emoji = "🖼"; type = "ГОТОВИЙ ДИЗАЙН"; }
+      else if (wantsClassic) { emoji = "💰"; type = "КЛАСИЧНИЙ ЛІЧИЛЬНИК"; }
       else if (wantsStationary) { emoji = "📋"; type = "СТАЦІОНАРНИЙ — ПІДБІР МОДЕЛІ"; }
       else { emoji = "🔔"; type = "ПІДКЛЮЧИСЬ ДО КЛІЄНТА"; }
 
